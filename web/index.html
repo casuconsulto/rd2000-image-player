@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>rd-2000 image player — expansion .bin reader + multisample simulator</title>
+<meta name="description" content="open a roland rd-exp expansion image locally in your browser: inspect identity, sample and multisample tables, and play the multisamples. waveforms only — firmware tones are not in the image.">
+<meta property="og:title" content="rd-2000 image player">
+<meta property="og:description" content="local reader + multisample player for roland rd-exp .bin expansion images. nothing uploads.">
+<meta property="og:type" content="website">
+<meta property="og:image" content="og.svg">
+<meta property="og:image:alt" content="waveform bars over piano keys">
+<meta name="twitter:card" content="summary">
+<meta name="theme-color" content="#101418">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23101418'/%3E%3Crect x='4' y='6' width='4' height='20' fill='%23e8e4d8'/%3E%3Crect x='11' y='6' width='4' height='20' fill='%23e8e4d8'/%3E%3Crect x='18' y='6' width='4' height='20' fill='%23e8e4d8'/%3E%3Crect x='25' y='6' width='4' height='20' fill='%23e8e4d8'/%3E%3Crect x='8' y='6' width='3' height='12' fill='%23000'/%3E%3Crect x='22' y='6' width='3' height='12' fill='%23000'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>rd-2000 image player</h1>
+  <p class="sub">reader + multisample simulator for roland rd-exp <code>.bin</code> expansion images. your file is processed locally — nothing uploads.</p>
+  <p class="scope" role="note"><strong>honest scope:</strong> the image holds waveforms only. tone definitions (envelopes, velocity layers, effects) live in rd-2000 firmware, so this plays the raw multisamples with key splits, root-key pitch, and loop points — not the piano's presets.</p>
+</header>
+
+<section id="loader" aria-label="load image">
+  <label id="drop" for="file">
+    <span id="drop-text">drop a <code>RD-EXP*.bin</code> here, or tap to pick one</span>
+    <input id="file" type="file" accept=".bin,application/octet-stream">
+  </label>
+  <p id="status" role="status">no image loaded yet.</p>
+</section>
+
+<main id="app" hidden>
+  <section aria-label="image identity">
+    <h2 id="identity-title">—</h2>
+    <dl id="identity" class="grid"></dl>
+    <details>
+      <summary>directory + table summary</summary>
+      <dl id="directory" class="grid"></dl>
+    </details>
+  </section>
+
+  <section aria-label="player">
+    <h2 id="multi-title">multisample</h2>
+    <div id="readout" aria-live="polite">
+      <div><span class="ro-label">mode</span> <span id="ro-mode">regular piano</span></div>
+      <div><span class="ro-label">root/octave</span> <span id="ro-root">C · octave 4</span></div>
+      <div><span class="ro-label">active</span> <span id="ro-active">—</span></div>
+      <div><span class="ro-label">last trigger</span> <span id="ro-last">—</span></div>
+    </div>
+    <div class="trigger-controls">
+      <label>typing mode
+        <select id="mode"></select>
+      </label>
+      <label>midi input
+        <select id="midi-device"><option value="">(not enabled)</option></select>
+      </label>
+      <button id="midi-enable" type="button">enable midi</button>
+      <span id="midi-status" role="status"></span>
+    </div>
+    <div id="keyboard-wrap">
+      <div class="kb-controls">
+        <button id="oct-down" type="button" aria-label="octave down">− octave</button>
+        <span id="oct-label">C3–B4</span>
+        <button id="oct-up" type="button" aria-label="octave up">+ octave</button>
+      </div>
+      <div id="keyboard" role="group" aria-label="piano keyboard"></div>
+      <p class="hint">play with touch/mouse, typing keyboard (trackist modes; kp2/kp8 octave, kp4/kp6 transpose root), or a midi keyboard. ▲ marks a key-split boundary, labeled with the sample index that takes over.</p>
+    </div>
+    <details id="settings">
+      <summary>settings</summary>
+      <label>master volume <input id="volume" type="range" min="0" max="100" value="80"></label>
+      <label>release (ms) <input id="release" type="range" min="10" max="2000" value="180"></label>
+      <label><input id="honor-volume" type="checkbox" checked> honor sample volume field</label>
+      <label>typing-key velocity <input id="typing-velocity" type="range" min="1" max="127" value="100"> <span id="typing-velocity-val">100</span></label>
+    </details>
+  </section>
+
+  <section aria-label="sample inspector">
+    <h2>sample inspector</h2>
+    <canvas id="waveform" width="720" height="180" aria-label="waveform of selected sample"></canvas>
+    <dl id="inspector" class="grid"></dl>
+  </section>
+
+  <section aria-label="multisamples">
+    <h2>multisamples <span id="multi-count"></span></h2>
+    <input id="search" type="search" placeholder="filter by name or index…" aria-label="filter multisamples">
+    <ul id="multis"></ul>
+  </section>
+</main>
+
+<footer>
+  <p>personal interoperability research. not affiliated with roland. no image or audio leaves this page.</p>
+</footer>
+<div class="dev-pill" aria-hidden="true">under development</div>
+<script type="module" src="app.js"></script>
+</body>
+</html>

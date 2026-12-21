@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630">
+<rect width="1200" height="630" fill="#101418"/>
+<g fill="#3ecf8e"><rect x="120" y="200" width="28" height="120"/><rect x="180" y="150" width="28" height="220"/><rect x="240" y="230" width="28" height="60"/><rect x="300" y="120" width="28" height="280"/><rect x="360" y="190" width="28" height="140"/><rect x="420" y="160" width="28" height="200"/></g>
+<g><rect x="120" y="420" width="110" height="150" fill="#e8e4d8"/><rect x="240" y="420" width="110" height="150" fill="#e8e4d8"/><rect x="360" y="420" width="110" height="150" fill="#e8e4d8"/><rect x="480" y="420" width="110" height="150" fill="#e8e4d8"/><rect x="600" y="420" width="110" height="150" fill="#e8e4d8"/><rect x="720" y="420" width="110" height="150" fill="#e8e4d8"/><rect x="840" y="420" width="110" height="150" fill="#e8e4d8"/><rect x="960" y="420" width="110" height="150" fill="#e8e4d8"/>
+<rect x="205" y="420" width="70" height="90" fill="#000"/><rect x="325" y="420" width="70" height="90" fill="#000"/><rect x="565" y="420" width="70" height="90" fill="#000"/><rect x="685" y="420" width="70" height="90" fill="#000"/><rect x="805" y="420" width="70" height="90" fill="#000"/></g>
+<text x="560" y="240" font-family="monospace" font-size="72" fill="#e8e4d8">rd-2000</text>
+<text x="560" y="330" font-family="monospace" font-size="72" fill="#e8e4d8">image player</text>
+</svg>
