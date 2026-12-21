@@ -68,3 +68,60 @@ export function waveformStats(pcm              , loopStartSample        )       
       : 0;
   return { peak, rms: Math.sqrt(sumSq / n), dc: sum / n, loopJump };
 }
+
+// --- encoder: inverse of decodeSample, derived from the decoder ---
+// per 16-sample frame, pick the exponent (0..15) whose greedy
+// delta quantization of the frame minimizes squared error, carrying
+// the accumulator across frames exactly as the decoder does.
+
+                                
+                                                              
+                     
+                                                    
+                        
+ 
+
+export function encodeSample(pcm              )                {
+  const frames = Math.max(1, Math.ceil(pcm.length / FRAME_SAMPLES));
+  const deltas = new Uint8Array(frames * FRAME_SAMPLES);
+  const exponents = new Uint8Array(frames);
+  // target accumulator values at decoder scale, with headroom
+  const target = (i        )         =>
+    i < pcm.length ? Math.round(Math.max(-1, Math.min(1, pcm[i])) * 30000) : 0;
+  let value = 0;
+  for (let f = 0; f < frames; f++) {
+    let bestExp = 0;
+    let bestErr = Infinity;
+    let bestDeltas           = [];
+    let bestValue = value;
+    for (let exp = 0; exp <= 15; exp++) {
+      const step = 1 << exp;
+      let v = value;
+      let err = 0;
+      const ds           = [];
+      for (let i = 0; i < FRAME_SAMPLES; i++) {
+        const t = target(f * FRAME_SAMPLES + i);
+        let d = Math.round((t - v) / step);
+        d = d > 127 ? 127 : d < -128 ? -128 : d;
+        v += d * step;
+        const e = t - v;
+        err += e * e;
+        ds.push(d);
+        if (err >= bestErr) break;
+      }
+      if (err < bestErr) {
+        bestErr = err;
+        bestExp = exp;
+        bestDeltas = ds;
+        bestValue = v;
+        if (err === 0) break;
+      }
+    }
+    exponents[f] = bestExp;
+    for (let i = 0; i < FRAME_SAMPLES; i++) {
+      deltas[f * FRAME_SAMPLES + i] = bestDeltas[i] & 255;
+    }
+    value = bestValue;
+  }
+  return { deltas, exponents };
+}

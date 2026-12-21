@@ -160,3 +160,19 @@ footer { color: var(--muted); font-size: 0.85rem; margin-top: 2rem; }
   border-radius: 8px; padding: 0.55rem; font: inherit; min-height: 44px; max-width: 78vw;
 }
 #midi-status { color: var(--muted); font-size: 0.85rem; }
+
+#clip-drop {
+  display: block;
+  border: 2px dashed var(--border, #3a4552);
+  border-radius: 10px;
+  padding: 1rem;
+  text-align: center;
+  cursor: pointer;
+  margin: 0.5rem 0;
+}
+#clip-drop.over { border-style: solid; }
+#clip-file { display: block; margin: 0.5rem auto 0; max-width: 100%; }
+#slice-list { padding-left: 1.4rem; }
+#slice-list li { margin: 0.35rem 0; display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; }
+#slice-list input { width: 8.5rem; }
+.trigger-controls { flex-wrap: wrap; }

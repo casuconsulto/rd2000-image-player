@@ -36,6 +36,58 @@
     <input id="file" type="file" accept=".bin,application/octet-stream">
   </label>
   <p id="status" role="status">no image loaded yet.</p>
+  <div class="trigger-controls">
+    <label>built-in demo
+      <select id="builtin">
+        <option value="">— pick one —</option>
+        <option value="meme.bin">meme board (synthesized, sliced keyzones)</option>
+      </select>
+    </label>
+    <a id="builtin-download" href="meme.bin" download="meme-board.bin">download meme board .bin</a>
+  </div>
+  <p class="hint">the built-in demo is synthesized by us, so it can be hosted. roland images can't — download those from axial yourself and drop them in above.</p>
+</section>
+
+<section id="slicer" aria-label="slicer">
+  <h2>slicer — your clips → your .bin</h2>
+  <p class="scope" role="note">drop your own audio clips (wav/mp3/ogg/…): decoded locally in your browser, never uploaded. slice them slicex-style across keyzones, preview, and export a custom expansion <code>.bin</code>. your clips, your machine, your bin.</p>
+  <label id="clip-drop" for="clip-file">
+    <span>drop audio clip(s) here, or tap to pick — multiple files = one slice each</span>
+    <input id="clip-file" type="file" accept="audio/*,.wav,.mp3,.ogg,.flac,.m4a" multiple>
+  </label>
+  <p id="clip-status" role="status">no clips loaded.</p>
+  <div class="trigger-controls">
+    <label>slice mode
+      <select id="slice-mode">
+        <option value="silence">auto: silence gaps</option>
+        <option value="transient">auto: transients</option>
+        <option value="equal">equal slices</option>
+        <option value="manual">manual points (seconds)</option>
+        <option value="files">one slice per file</option>
+      </select>
+    </label>
+    <label>equal count <input id="slice-count" type="number" min="1" max="32" value="8"></label>
+    <label>manual points <input id="slice-points" type="text" placeholder="0.5, 1.2, 2.0"></label>
+    <label>board name <input id="board-name" type="text" maxlength="12" value="MY BOARD"></label>
+    <label>zone width
+      <select id="zone-width">
+        <option value="1">1 semitone</option>
+        <option value="2">2 semitones</option>
+        <option value="3">3 semitones</option>
+        <option value="4" selected>4 semitones</option>
+        <option value="6">6 semitones</option>
+        <option value="12">12 semitones</option>
+      </select>
+    </label>
+    <label>base note <input id="base-note" type="number" min="0" max="120" value="36"></label>
+    <button id="reslice" type="button">re-slice</button>
+  </div>
+  <ol id="slice-list"></ol>
+  <div class="trigger-controls">
+    <button id="export-bin" type="button" disabled>export .bin</button>
+    <button id="export-load" type="button" disabled>export + load into player</button>
+    <span id="export-status" role="status"></span>
+  </div>
 </section>
 
 <main id="app" hidden>

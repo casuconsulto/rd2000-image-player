@@ -5,6 +5,7 @@
 import { SrxImage, pitchRatio } from "./core/image.js";
 import { TypingKeyboard, noteName, NOTE_NAMES } from "./core/keyboard.js";
 import { SCALES, scaleById } from "./core/scales.js";
+import { detectSilenceSlices, detectTransientSlices, equalSlices, slicesToImage } from "./core/slice.js";
 
 const $ = (id) => document.getElementById(id);
 const els = {
@@ -56,7 +57,16 @@ async function loadFile(file) {
   if (!file) return;
   setStatus(`reading ${file.name} (${file.size.toLocaleString()} bytes)…`);
   try {
-    const bytes = new Uint8Array(await file.arrayBuffer());
+    loadBytes(new Uint8Array(await file.arrayBuffer()), file.name);
+  } catch (err) {
+    image = null;
+    els.app.hidden = true;
+    setStatus(`could not read that file: ${err.message}`, true);
+  }
+}
+
+function loadBytes(bytes, name) {
+  try {
     image = SrxImage.open(bytes);
     bufferCache.clear();
     allNotesOff();
@@ -66,16 +76,29 @@ async function loadFile(file) {
     selectMulti(0, false);
     els.app.hidden = false;
     setStatus(
-      `loaded ${file.name}: ${image.identity.romId}, ` +
+      `loaded ${name}: ${image.identity.romId}, ` +
       `${image.multis.length} multisamples, ${image.samples.length} samples. ` +
       `processed locally, nothing uploaded.`,
     );
   } catch (err) {
     image = null;
     els.app.hidden = true;
-    setStatus(`could not read that file: ${err.message}`, true);
+    setStatus(`could not read ${name}: ${err.message}`, true);
   }
 }
+
+$("builtin").addEventListener("change", async (e) => {
+  const url = e.target.value;
+  if (!url) return;
+  setStatus(`fetching built-in demo ${url} (32 MiB, synthesized by us)…`);
+  try {
+    const res = await fetch(url);
+    if (!res.ok) throw new Error(`http ${res.status}`);
+    loadBytes(new Uint8Array(await res.arrayBuffer()), url);
+  } catch (err) {
+    setStatus(`could not fetch demo: ${err.message}`, true);
+  }
+});
 
 els.file.addEventListener("change", () => loadFile(els.file.files[0]));
 for (const ev of ["dragover", "dragenter"]) {
@@ -481,3 +504,227 @@ els.midiEnable.addEventListener("click", async () => {
 
 renderKeyboard();
 updateReadout();
+
+// ---------- slicer: user clips -> slices -> exported .bin ----------
+// clips are user-supplied, decoded locally via webaudio, never uploaded.
+const clipEls = {
+  file: $("clip-file"), drop: $("clip-drop"), status: $("clip-status"),
+  mode: $("slice-mode"), count: $("slice-count"), points: $("slice-points"),
+  boardName: $("board-name"), zoneWidth: $("zone-width"), baseNote: $("base-note"),
+  list: $("slice-list"), exportBin: $("export-bin"), exportLoad: $("export-load"),
+  exportStatus: $("export-status"),
+};
+let clipPcm = null; // mono float32 at 44100, files concatenated
+let clipFileRanges = []; // per-file ranges in clipPcm
+let clipSlices = [];
+
+async function loadClips(files) {
+  if (!files.length) return;
+  clipEls.status.textContent = `decoding ${files.length} clip(s) locally…`;
+  try {
+    ensureAudio();
+    const decodeCtx = new OfflineAudioContext(1, 44100, 44100);
+    const parts = [];
+    clipFileRanges = [];
+    let pos = 0;
+    for (const file of files) {
+      const buf = await decodeCtx.decodeAudioData(await file.arrayBuffer());
+      // resample/mixdown to mono 44100 via offline render
+      const len = Math.ceil(buf.duration * 44100);
+      const off = new OfflineAudioContext(1, len, 44100);
+      const src = off.createBufferSource();
+      src.buffer = buf;
+      src.connect(off.destination);
+      src.start();
+      const rendered = await off.startRendering();
+      const mono = rendered.getChannelData(0).slice();
+      parts.push(mono);
+      clipFileRanges.push({ start: pos, end: pos + mono.length, name: file.name });
+      pos += mono.length;
+    }
+    clipPcm = new Float32Array(pos);
+    let at = 0;
+    for (const part of parts) { clipPcm.set(part, at); at += part.length; }
+    if (files.length > 1) clipEls.mode.value = "files";
+    clipEls.status.textContent =
+      `${files.length} clip(s), ${(pos / 44100).toFixed(2)} s total at 44.1 kHz mono. ` +
+      `decoded locally, nothing uploaded.`;
+    reslice();
+  } catch (err) {
+    clipEls.status.textContent = `could not decode clip: ${err.message}`;
+  }
+}
+clipEls.file.addEventListener("change", () => loadClips([...clipEls.file.files]));
+for (const ev of ["dragover", "dragenter"]) {
+  clipEls.drop.addEventListener(ev, (e) => { e.preventDefault(); clipEls.drop.classList.add("over"); });
+}
+for (const ev of ["dragleave", "drop"]) {
+  clipEls.drop.addEventListener(ev, (e) => { e.preventDefault(); clipEls.drop.classList.remove("over"); });
+}
+clipEls.drop.addEventListener("drop", (e) => loadClips([...e.dataTransfer.files]));
+
+function computeSlices() {
+  if (!clipPcm) return [];
+  switch (clipEls.mode.value) {
+    case "files":
+      return clipFileRanges.map((r) => ({ start: r.start, end: r.end }));
+    case "transient":
+      return detectTransientSlices(clipPcm, 44100);
+    case "equal":
+      return equalSlices(clipPcm.length, Math.max(1, Number(clipEls.count.value) || 8));
+    case "manual": {
+      const points = clipEls.points.value.split(/[,\s]+/).filter(Boolean)
+        .map(Number).filter((n) => Number.isFinite(n) && n > 0)
+        .map((sec) => Math.floor(sec * 44100)).sort((a, b) => a - b);
+      const starts = [0, ...points.filter((p) => p < clipPcm.length)];
+      return starts.map((start, i) => ({
+        start, end: i + 1 < starts.length ? starts[i + 1] : clipPcm.length,
+      }));
+    }
+    default:
+      return detectSilenceSlices(clipPcm, 44100);
+  }
+}
+
+function sliceNames() {
+  return clipSlices.map((_, i) => {
+    const input = clipEls.list.children[i]?.querySelector("input");
+    return (input?.value || `SLICE ${i + 1}`).slice(0, 12);
+  });
+}
+
+function reslice() {
+  clipSlices = computeSlices();
+  const base = Number(clipEls.baseNote.value) || 36;
+  const width = Number(clipEls.zoneWidth.value) || 4;
+  clipEls.list.innerHTML = "";
+  clipSlices.forEach((sl, i) => {
+    const li = document.createElement("li");
+    const lo = base + i * width;
+    const hi = Math.min(127, lo + width - 1);
+    const root = lo + Math.floor(width / 2);
+    const label = document.createElement("span");
+    label.textContent =
+      `${noteName(lo)}–${noteName(hi)} (root ${noteName(root)}) · ` +
+      `${(sl.start / 44100).toFixed(2)}–${(sl.end / 44100).toFixed(2)} s `;
+    const name = document.createElement("input");
+    name.type = "text";
+    name.maxLength = 12;
+    name.value = clipEls.mode.value === "files" && clipFileRanges[i]
+      ? clipFileRanges[i].name.replace(/\.[^.]+$/, "").slice(0, 12)
+      : `SLICE ${i + 1}`;
+    name.setAttribute("aria-label", `name for slice ${i + 1}`);
+    const play = document.createElement("button");
+    play.type = "button";
+    play.textContent = "▶ preview";
+    play.addEventListener("click", () => previewSlice(sl));
+    const del = document.createElement("button");
+    del.type = "button";
+    del.textContent = "✕";
+    del.setAttribute("aria-label", `delete slice ${i + 1}`);
+    del.addEventListener("click", () => {
+      clipSlices.splice(i, 1);
+      renderSliceListOnly();
+    });
+    li.append(label, name, play, del);
+    clipEls.list.append(li);
+  });
+  const ok = clipSlices.length > 0;
+  clipEls.exportBin.disabled = !ok;
+  clipEls.exportLoad.disabled = !ok;
+  if (clipPcm) {
+    clipEls.exportStatus.textContent = ok
+      ? `${clipSlices.length} slice(s) → keyzones from ${noteName(base)}, ${width} semitones each.`
+      : "no slices found — try another mode or threshold-friendly clip.";
+  }
+}
+// re-render after delete without recomputing ranges
+function renderSliceListOnly() {
+  const keep = clipSlices;
+  const mode = clipEls.mode.value;
+  clipEls.mode.value = "manual";
+  const saved = clipPcm;
+  // render via reslice would recompute; instead rebuild list manually
+  clipSlices = keep;
+  const base = Number(clipEls.baseNote.value) || 36;
+  const width = Number(clipEls.zoneWidth.value) || 4;
+  const names = sliceNames();
+  clipEls.list.innerHTML = "";
+  clipSlices.forEach((sl, i) => {
+    const li = document.createElement("li");
+    const lo = base + i * width;
+    const label = document.createElement("span");
+    label.textContent = `${noteName(lo)}–${noteName(Math.min(127, lo + width - 1))} · ${(sl.start / 44100).toFixed(2)}–${(sl.end / 44100).toFixed(2)} s `;
+    const name = document.createElement("input");
+    name.type = "text"; name.maxLength = 12; name.value = names[i] ?? `SLICE ${i + 1}`;
+    const play = document.createElement("button");
+    play.type = "button"; play.textContent = "▶ preview";
+    play.addEventListener("click", () => previewSlice(sl));
+    const del = document.createElement("button");
+    del.type = "button"; del.textContent = "✕";
+    del.addEventListener("click", () => { clipSlices.splice(i, 1); renderSliceListOnly(); });
+    li.append(label, name, play, del);
+    clipEls.list.append(li);
+  });
+  clipEls.mode.value = mode;
+  clipPcm = saved;
+  clipEls.exportBin.disabled = clipSlices.length === 0;
+  clipEls.exportLoad.disabled = clipSlices.length === 0;
+}
+
+function previewSlice(sl) {
+  ensureAudio();
+  const len = sl.end - sl.start;
+  const buf = audioCtx.createBuffer(1, len, 44100);
+  buf.getChannelData(0).set(clipPcm.subarray(sl.start, sl.end));
+  const src = audioCtx.createBufferSource();
+  src.buffer = buf;
+  src.connect(masterGain);
+  src.start();
+}
+
+function exportImage() {
+  const board = (clipEls.boardName.value || "MY BOARD").slice(0, 12);
+  return slicesToImage(clipPcm, clipSlices, {
+    identity: {
+      title: (board + "        ").slice(0, 16),
+      romId: "RD2000 EXP01 b03",
+      date: new Date().toISOString().slice(0, 10),
+      shortName: "RDex1",
+      idByte: 0x3c,
+    },
+    boardName: board,
+    names: sliceNames(),
+    baseNote: Number(clipEls.baseNote.value) || 36,
+    zoneWidth: Number(clipEls.zoneWidth.value) || 4,
+    sampleRate: 44100,
+  });
+}
+clipEls.exportBin.addEventListener("click", () => {
+  try {
+    const bytes = exportImage();
+    const blob = new Blob([bytes], { type: "application/octet-stream" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `${(clipEls.boardName.value || "custom").toLowerCase().replace(/[^a-z0-9]+/g, "-")}.bin`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+    clipEls.exportStatus.textContent =
+      `exported ${bytes.length.toLocaleString()} bytes. built locally from your clips; ` +
+      `never loaded on hardware — piano load needs the owner's go + recovery plan.`;
+  } catch (err) {
+    clipEls.exportStatus.textContent = `export failed: ${err.message}`;
+  }
+});
+clipEls.exportLoad.addEventListener("click", () => {
+  try {
+    loadBytes(exportImage(), "your exported board");
+    document.getElementById("app").scrollIntoView({ behavior: "smooth" });
+  } catch (err) {
+    clipEls.exportStatus.textContent = `export failed: ${err.message}`;
+  }
+});
+$("reslice").addEventListener("click", reslice);
+for (const el of [clipEls.mode, clipEls.zoneWidth, clipEls.baseNote]) {
+  el.addEventListener("change", () => clipPcm && reslice());
+}

@@ -139,3 +139,51 @@ no stuck notes on mode/octave switch mid-hold:
 - webmidi input: note on/off, velocity, device picker, graceful
   no-midi fallback. velocity from midi; fixed/configurable from
   typing keys.
+
+## slice 2 — writer, meme board, slicer (oz, 2026-12-21 ~02:50 cst)
+
+oz verified exp01 plays in the preview player and asked for a bespoke
+custom image: meme sounds sliced across keyzones, slicex-style.
+correction same night: he means actual meme clips — which we cannot
+download or host. shape accepted:
+
+- **hosted demo = synthesized archetypes.** `tools/meme-sounds.ts`
+  renders 20 meme-sound archetypes procedurally (airhorn, vine-boom
+  sub drop, sad trombone, coin, laser, boing, fart synth, dun-dun-dun,
+  fail buzzer, dial-up chirps, glass break, 8-bit jump, explosion,
+  goat bleat, cowbell, rimshot, ding, error buzz, record scratch,
+  powerup). no downloaded or copyrighted audio, no voice samples.
+  `tools/make-meme-image.ts` renders them as one collage buffer and
+  slices at sound boundaries into a master multi "MEME BOARD":
+  consecutive 4-semitone keyzones from C2 (36), root at zone center,
+  plus one multi per sound. deterministic output; hosted in the
+  player dropdown + download link because it is ours.
+- **real clips = local slicer.** the player accepts user-supplied
+  audio clips (wav/mp3/ogg/…), decoded locally via webaudio, never
+  uploaded. slicing modes: silence gaps, transients, equal, manual
+  points, one-slice-per-file. slices map across keyzones of a master
+  multi (configurable base/width), preview per slice, export a
+  custom `.bin` download built by the writer, or export+load into
+  the player to trigger it. clips are user-supplied and processed
+  locally; his clips, his machine, his bin.
+- **private corpus bin.** a private instrument built from audio
+  already on our disk (audio ransom note corpus, private_only),
+  like ransom itself: gitignored, never committed, never hosted,
+  delivered to oz as a local file only, provenance manifest beside
+  it. not part of the repo or the deploy.
+
+writer (`core/write.ts` + encoder in `core/dpcm.ts`): fce-dpcm
+encoder derived as the inverse of our decoder (per-frame exponent
+search minimizing squared error), bank packing (1 MiB banks, coef
+nibbles at +1024, deltas at +32768, frame-aligned, ≤992 KiB/sample),
+sample/multi table writers (multi records terminator-padded to
+≥80 B like specimens), directory/header writer, scramble, raw
+header stamp. identity bytes spoofed for shape: rom id
+`RD2000 EXP01 b03`, short name `RDex1`, id byte `0x3c` (exp01's, so
+firmware tones would point at these multis). label bytes honest:
+raw title (e.g. `MEME BOARD v1`) and multi names say what it is.
+
+this image has never touched hardware. any piano load remains gated
+on goodmaki's explicit go plus a recovery plan (reload official
+exp01, assumed unproven). validation the piano performs is still
+unknown.

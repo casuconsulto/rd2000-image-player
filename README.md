@@ -21,3 +21,19 @@ extracted audio in this repo.
 
 core is pure typescript, zero dependencies (`core/`); web and cli
 are adapters. see SPEC.md.
+
+## slice 2: meme board + slicer
+
+the player hosts a built-in demo we synthesized ourselves: 20 meme
+archetypes sliced slicex-style across keyzones of a master multi
+(dropdown in the player, `.bin` downloadable — it's ours, so it can
+be hosted; roland images can't). regenerate deterministically with
+`node tools/make-meme-image.ts`.
+
+for actual clips: the slicer section takes your own audio files,
+decoded locally in the browser and never uploaded, slices them
+(silence/transient/equal/manual/per-file) across keyzones, previews
+each slice, and exports a custom `.bin`. user-supplied clips,
+processed locally — your clips, your machine, your bin. exported
+images have never touched hardware; any piano load needs the
+owner's explicit go and a recovery plan.
