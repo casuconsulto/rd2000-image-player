@@ -4,7 +4,12 @@
 // the machine; this module only sees float pcm.
 
 import { buildImage } from "./write.ts";
-import type { WriteIdentity, WriteMulti, WriteSample } from "./write.ts";
+import type {
+  TargetIdentity,
+  WriteIdentity,
+  WriteMulti,
+  WriteSample,
+} from "./write.ts";
 
 export interface SliceRange {
   /** start sample index, inclusive */
@@ -88,7 +93,15 @@ export function detectTransientSlices(
 }
 
 export interface SlicedImageOptions {
-  identity: WriteIdentity;
+  /** header identity; optional when target is given */
+  identity?: WriteIdentity;
+  /**
+   * shape the export to install as a known rd-exp identity
+   * (exp01..exp06): padded to its official table counts and
+   * word-sum tuned to its install-gate value. export filename
+   * must be the target's filename.
+   */
+  target?: string | TargetIdentity;
   /** name for the master (slicex board) multi, <=12 chars */
   boardName: string;
   /** per-slice names, <=12 chars each */
@@ -182,5 +195,10 @@ export function slicesToImage(
       });
     });
   }
-  return buildImage({ identity: opts.identity, samples, multis });
+  return buildImage({
+    identity: opts.identity,
+    target: opts.target,
+    samples,
+    multis,
+  });
 }

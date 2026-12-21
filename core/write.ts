@@ -48,6 +48,160 @@ export interface WriteIdentity {
 
 export const MAX_SAMPLE_BYTES = BANK_SIZE - DELTA_OFFSET; // 992 KiB
 
+/**
+ * a known rd-exp identity an image can be shaped to install as.
+ * install gate (verified by firmware disassembly 2026-12-21, see
+ * probe FINDINGS): basename strcmp'd exact against RD-EXP01.BIN..
+ * RD-EXP06.BIN, then the big-endian u16 word-sum of the whole
+ * 32 MiB image must equal that identity's table value. runtime
+ * registration checks the raw header magic and registers by id
+ * byte (no whitelist; duplicate id in the other slot silently
+ * never registers). counts are the official images' table counts:
+ * padding to them means firmware tones pointing at any official
+ * multi/sample index land on a real record instead of running off
+ * the end of a smaller table.
+ */
+export interface TargetIdentity extends WriteIdentity {
+  /** picker key, e.g. "exp01" */
+  key: string;
+  /** exact install filename, e.g. "RD-EXP01.BIN" */
+  filename: string;
+  /** expected be u16 word-sum of the whole image */
+  wordSum: number;
+  /** official multisample count to pad to */
+  multiCount: number;
+  /** official sample-record count to pad to */
+  sampleCount: number;
+}
+
+export const TARGET_IDENTITIES: Record<string, TargetIdentity> = {
+  exp01: {
+    key: "exp01", filename: "RD-EXP01.BIN", wordSum: 0xa0be,
+    multiCount: 170, sampleCount: 1981,
+    title: "CUSTOM BOARD    ", romId: "RD2000 EXP01 b03",
+    date: "2026-12-21", shortName: "RDex1", idByte: 0x3c,
+  },
+  exp02: {
+    key: "exp02", filename: "RD-EXP02.BIN", wordSum: 0xd9de,
+    multiCount: 32, sampleCount: 1415,
+    title: "CUSTOM BOARD    ", romId: "RD2000 EXP02 b02",
+    date: "2026-12-21", shortName: "RDex2", idByte: 0x3d,
+  },
+  exp03: {
+    key: "exp03", filename: "RD-EXP03.BIN", wordSum: 0x0ab7,
+    multiCount: 94, sampleCount: 2156,
+    title: "CUSTOM BOARD    ", romId: "RD2000 EXP03 b02",
+    date: "2026-12-21", shortName: "RDex3", idByte: 0x3e,
+  },
+  exp04: {
+    key: "exp04", filename: "RD-EXP04.BIN", wordSum: 0x9496,
+    multiCount: 36, sampleCount: 1552,
+    title: "CUSTOM BOARD    ", romId: "RD2000 EXP04 b01",
+    date: "2026-12-21", shortName: "RDex4", idByte: 0x3f,
+  },
+  exp05: {
+    key: "exp05", filename: "RD-EXP05.BIN", wordSum: 0xd3a4,
+    multiCount: 77, sampleCount: 707,
+    title: "CUSTOM BOARD    ", romId: "RD Expansion 05 ",
+    date: "2026-12-21", shortName: "VTW10", idByte: 0x40,
+  },
+  exp06: {
+    key: "exp06", filename: "RD-EXP06.BIN", wordSum: 0xf123,
+    multiCount: 222, sampleCount: 2186,
+    title: "CUSTOM BOARD    ", romId: "EXP-11 VintSynth",
+    date: "2026-12-21", shortName: "VntSy", idByte: 0x41,
+  },
+};
+
+export function resolveTarget(
+  target: string | TargetIdentity,
+): TargetIdentity {
+  if (typeof target !== "string") return target;
+  const t = TARGET_IDENTITIES[target];
+  if (!t) throw new ImageWriteError(`unknown target identity "${target}"`);
+  return t;
+}
+
+/** big-endian u16 word-sum of the whole image, mod 2^16 */
+export function imageWordSum(raw: Uint8Array): number {
+  let s = 0;
+  for (let i = 0; i + 1 < raw.length; i += 2) {
+    s = (s + ((raw[i] << 8) | raw[i + 1])) & 0xffff;
+  }
+  return s;
+}
+
+/**
+ * pad samples/multis to a target identity's official counts.
+ * pad sample records are aliases (same audio, root C4); pad multis
+ * ("PAD nnn") point at pad aliases, cycling the real sounds, so
+ * every padded index is audible and native at C4. root-key
+ * convention preserved: board zone centers untouched, individual
+ * and pad multis native at C4. refuses to shrink: content already
+ * over the target count is an error, not a truncation.
+ */
+export function padToTargetShape(
+  samplesIn: WriteSample[],
+  multisIn: WriteMulti[],
+  target: TargetIdentity,
+): { samples: WriteSample[]; multis: WriteMulti[] } {
+  if (samplesIn.length > target.sampleCount) {
+    throw new ImageWriteError(
+      `${samplesIn.length} samples exceeds ${target.key} shape (${target.sampleCount}); pick a larger identity or fewer sounds`,
+    );
+  }
+  if (multisIn.length > target.multiCount) {
+    throw new ImageWriteError(
+      `${multisIn.length} multis exceeds ${target.key} shape (${target.multiCount}); pick a larger identity or fewer sounds`,
+    );
+  }
+  const samples = [...samplesIn];
+  const multis = [...multisIn];
+  // pad sources: samples the individual multis reference (already
+  // C4-rooted aliases in slicer exports), else everything the
+  // board references. cycling these keeps pads audible.
+  const referenced = (ms: WriteMulti[]) => {
+    const seen: number[] = [];
+    for (const m of ms) {
+      for (const k of m.keys) {
+        if (!seen.includes(k.sampleIndex)) seen.push(k.sampleIndex);
+      }
+    }
+    return seen;
+  };
+  let sources = referenced(multis.slice(1));
+  if (sources.length === 0) sources = referenced(multis);
+  if (sources.length === 0) sources = [0];
+
+  const firstPadSample = samples.length;
+  for (let i = samples.length; i < target.sampleCount; i++) {
+    const src = sources[(i - firstPadSample) % sources.length];
+    samples.push({
+      pcm: samples[src].pcm,
+      rootKey: 60,
+      sampleRate: samples[src].sampleRate,
+      volume: samples[src].volume,
+      loopType: samples[src].loopType,
+      aliasOf: src,
+    });
+  }
+  const padSampleCount = samples.length - firstPadSample;
+  const existingC4 = samples.findIndex((s) => s.rootKey === 60);
+  for (let m = multis.length; m < target.multiCount; m++) {
+    const sampleIndex =
+      padSampleCount > 0
+        ? firstPadSample + ((m - multisIn.length) % padSampleCount)
+        : existingC4 >= 0
+          ? existingC4
+          : sources[0];
+    multis.push({
+      name: `PAD ${String(m + 1).padStart(3, "0")}`,
+      keys: [{ hiKey: 127, sampleIndex }],
+    });
+  }
+  return { samples, multis };
+}
+
 function putAscii(buf: Uint8Array, off: number, s: string, len: number): void {
   for (let i = 0; i < len; i++) {
     buf[off + i] = i < s.length ? s.charCodeAt(i) & 127 : 32;
@@ -65,11 +219,43 @@ function putU32(buf: Uint8Array, off: number, v: number): void {
 }
 
 export function buildImage(opts: {
-  identity: WriteIdentity;
+  /**
+   * header identity. optional when `target` is given (target
+   * supplies rom id / short name / id byte); title/date may still
+   * be overridden here — registration copies them, never compares.
+   */
+  identity?: WriteIdentity;
+  /**
+   * shape the image to install as a known rd-exp identity:
+   * identity fields from the target, tables padded to its official
+   * counts, word-sum tuned to its expected value.
+   */
+  target?: string | TargetIdentity;
   samples: WriteSample[];
   multis: WriteMulti[];
 }): Uint8Array {
-  const { identity, samples, multis } = opts;
+  const target = opts.target ? resolveTarget(opts.target) : null;
+  if (!target && !opts.identity) {
+    throw new ImageWriteError("buildImage needs an identity or a target");
+  }
+  if (
+    target && opts.identity &&
+    (opts.identity.romId !== target.romId ||
+      opts.identity.shortName !== target.shortName ||
+      opts.identity.idByte !== target.idByte)
+  ) {
+    throw new ImageWriteError(
+      `identity fields disagree with target ${target.key} (rom id / short name / id byte)`,
+    );
+  }
+  const identity: WriteIdentity = {
+    ...(target ?? opts.identity!),
+    title: opts.identity?.title ?? target!.title,
+    date: opts.identity?.date ?? target!.date,
+  };
+  const { samples, multis } = target
+    ? padToTargetShape(opts.samples, opts.multis, target)
+    : opts;
   if (samples.length === 0) throw new ImageWriteError("no samples");
   if (multis.length === 0) throw new ImageWriteError("no multisamples");
   if (samples.length > 0xffff || multis.length > 0xffff) {
@@ -218,5 +404,31 @@ export function buildImage(opts: {
   raw[15] = 0xa7;
   putAscii(raw, 16, identity.title, 16);
   raw.fill(0, 32, 64);
+
+  if (target) {
+    // checksum tuning: one u16 in a designated safe region — the
+    // first 512 KiB scramble block lying entirely between the last
+    // audio bank and the tables. the scramble permutation repeats
+    // every 512 KiB, so a fully unused logical block is a fully
+    // unused raw block; writing there touches no audio, coef, or
+    // table byte. verified on the final scrambled bytes.
+    const BLOCK = 512 * 1024;
+    const audioEnd = (bank + 1) * BANK_SIZE;
+    const tuneOff = Math.ceil(audioEnd / BLOCK) * BLOCK;
+    if (tuneOff + BLOCK > multiTableOff) {
+      throw new ImageWriteError(
+        "no unused 512 KiB block for checksum tuning; image too full to shape",
+      );
+    }
+    if (raw[tuneOff] !== 0 || raw[tuneOff + 1] !== 0) {
+      throw new ImageWriteError("tune word is not zero padding; refusing to overwrite data");
+    }
+    const delta = (target.wordSum - imageWordSum(raw)) & 0xffff;
+    raw[tuneOff] = (delta >> 8) & 255;
+    raw[tuneOff + 1] = delta & 255;
+    if (imageWordSum(raw) !== target.wordSum) {
+      throw new ImageWriteError("word-sum tuning failed");
+    }
+  }
   return raw;
 }

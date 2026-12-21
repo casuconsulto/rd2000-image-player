@@ -3,7 +3,13 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { SrxImage } from "../core/image.ts";
 import { encodeSample } from "../core/dpcm.ts";
-import { buildImage, ImageWriteError } from "../core/write.ts";
+import {
+  buildImage,
+  ImageWriteError,
+  TARGET_IDENTITIES,
+  imageWordSum,
+} from "../core/write.ts";
+import { pitchRatio } from "../core/image.ts";
 
 const SR = 44100;
 function tone(freq: number, secs: number, amp = 0.8): Float32Array {
@@ -137,6 +143,92 @@ test("writer rejects oversize sample and bad references", () => {
         identity: IDENTITY,
         samples: [{ pcm: tone(440, 0.1), rootKey: 60 }],
         multis: [{ name: "X", keys: [{ hiKey: 127, sampleIndex: 5 }] }],
+      }),
+    ImageWriteError,
+  );
+});
+
+test("target identities: sum, counts, identity, roundtrip for exp01..06", () => {
+  const samples = [220, 330, 440].map((f, i) => ({
+    pcm: tone(f, 0.2),
+    rootKey: 38 + 4 * i,
+  }));
+  // individual C4 aliases, slicer-style
+  samples.forEach((s, i) =>
+    samples.push({ pcm: s.pcm, rootKey: 60, aliasOf: i } as never),
+  );
+  const multis = [
+    {
+      name: "BOARD",
+      keys: [0, 1, 2].map((i) => ({ hiKey: 39 + 4 * i, sampleIndex: i })),
+    },
+    ...[0, 1, 2].map((i) => ({
+      name: `SOUND ${i}`,
+      keys: [{ hiKey: 127, sampleIndex: 3 + i }],
+    })),
+  ];
+  for (const target of Object.values(TARGET_IDENTITIES)) {
+    const raw = buildImage({
+      target: target.key,
+      identity: { ...target, title: "TARGET TEST     " },
+      samples,
+      multis,
+    });
+    assert.equal(raw.length, 33554432, target.key);
+    assert.equal(imageWordSum(raw), target.wordSum, `${target.key} word-sum`);
+    const img = SrxImage.open(raw);
+    assert.equal(img.samples.length, target.sampleCount, `${target.key} samples`);
+    assert.equal(img.multis.length, target.multiCount, `${target.key} multis`);
+    assert.equal(img.identity.romId, target.romId.trimEnd(), target.key);
+    assert.equal(img.identity.shortName, target.shortName, target.key);
+    assert.equal(img.identity.idByte, target.idByte, target.key);
+    assert.equal(img.identity.title.trim(), "TARGET TEST", target.key);
+    // board zones still native at centers; individual + pad multis
+    // native at C4 and audible (resolve across the keyboard)
+    assert.equal(img.sampleForNote(img.multis[0], 38)?.index, 0, target.key);
+    for (let m = 1; m < img.multis.length; m++) {
+      for (const note of [0, 60, 127]) {
+        assert.ok(img.sampleForNote(img.multis[m], note), `${target.key} multi ${m} note ${note}`);
+      }
+      assert.equal(
+        pitchRatio(60, img.sampleForNote(img.multis[m], 60)),
+        1,
+        `${target.key} multi ${m} native at C4`,
+      );
+    }
+  }
+});
+
+test("target build is deterministic; oversize content refused", () => {
+  const build = () =>
+    buildImage({
+      target: "exp01",
+      samples: [{ pcm: noise(0.2, 7), rootKey: 60 }],
+      multis: [{ name: "N", keys: [{ hiKey: 127, sampleIndex: 0 }] }],
+    });
+  const h = (b: Uint8Array) => createHash("sha256").update(b).digest("hex");
+  assert.equal(h(build()), h(build()));
+  // 33 multis cannot shrink into exp02's 32-multi shape
+  assert.throws(
+    () =>
+      buildImage({
+        target: "exp02",
+        samples: [{ pcm: tone(440, 0.1), rootKey: 60 }],
+        multis: Array.from({ length: 33 }, (_, i) => ({
+          name: `M${i}`,
+          keys: [{ hiKey: 127, sampleIndex: 0 }],
+        })),
+      }),
+    ImageWriteError,
+  );
+  // identity fields disagreeing with the target are refused
+  assert.throws(
+    () =>
+      buildImage({
+        target: "exp01",
+        identity: { ...IDENTITY, idByte: 0x41 },
+        samples: [{ pcm: tone(440, 0.1), rootKey: 60 }],
+        multis: [{ name: "N", keys: [{ hiKey: 127, sampleIndex: 0 }] }],
       }),
     ImageWriteError,
   );

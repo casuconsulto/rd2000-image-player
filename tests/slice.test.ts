@@ -9,6 +9,7 @@ import {
   slicesToImage,
 } from "../core/slice.ts";
 import { buildMemeImage } from "../tools/make-meme-image.ts";
+import { imageWordSum } from "../core/write.ts";
 import { memeCollage, memeSounds } from "../tools/meme-sounds.ts";
 
 const SR = 44100;
@@ -121,8 +122,10 @@ test("meme image: deterministic, board zones resolve in order", () => {
   assert.equal(h(a), h(b));
   const img = SrxImage.open(a);
   assert.equal(img.identity.title.trim(), "MEME BOARD v1");
-  assert.equal(img.samples.length, 40); // 20 board + 20 aliases
-  assert.equal(img.multis.length, 21);
+  // exp01-shaped: padded to official counts, word-sum tuned
+  assert.equal(img.samples.length, 1981);
+  assert.equal(img.multis.length, 170);
+  assert.equal(imageWordSum(a), 0xa0be);
   const board = img.multis[0];
   assert.equal(board.name, "MEME BOARD");
   assert.equal(board.keys.length, 20);
@@ -133,8 +136,8 @@ test("meme image: deterministic, board zones resolve in order", () => {
   }
   assert.equal(img.multis[1].name, "AIRHORN");
   assert.equal(img.multis[20].name, "ERROR BUZZ");
-  // every per-sound multi native at C4, board native at zone centers
-  for (let i = 1; i <= 20; i++) {
+  // every per-sound + pad multi native at C4, board native at centers
+  for (let i = 1; i < img.multis.length; i++) {
     assert.equal(pitchRatio(60, img.sampleForNote(img.multis[i], 60)), 1, `multi ${i}`);
   }
 });
