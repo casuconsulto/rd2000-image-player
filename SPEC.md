@@ -1,0 +1,116 @@
+# rd2000-image-player — spec
+
+asked for by oz, 2026-12-21 ~02:12 cst: a roland rd-2000 expansion
+image reader and player/simulator.
+
+## what this is
+
+a local, read-only tool that opens a roland axial rd-exp `.bin` image
+(the 32 MiB srx-format wave-expansion files the rd-2000 loads into its
+two expansion slots), shows what's inside — identity, directory,
+sample table, multisample table — and plays the multisamples on an
+on-screen keyboard using web audio.
+
+files are processed locally in the browser. nothing is uploaded, ever.
+no roland binaries or extracted audio are committed to this repo;
+specimens live outside it and tests skip when they're absent.
+
+## honest simulator scope
+
+what the image contains is waveforms only. tone definitions —
+envelopes, filters, velocity layers, partial structure, effects —
+live in rd-2000 firmware keyed by expansion identity (verified
+2026-12-21 across all six rd-exp images: five of six carry no patch
+table at all yet present tones on the piano). so this player
+simulates the **multisample layer**, not the instrument:
+
+- plays: key-split sample selection, root-key pitch shifting,
+  fine tune, loop points and loop type (forward / alternate /
+  one-shot), sample volume, native sample rate.
+- does not play: firmware tones, velocity layers, envelopes beyond a
+  click-avoidance release, filters, effects, scenes/programs.
+  the ui labels this plainly. a multisample here is raw material,
+  not a preset.
+
+## architecture: core / adapter
+
+core worries only about the domain; adapters translate to a host.
+
+- `core/` — pure typescript, zero dependencies, no dom, no node apis.
+  - `descramble.ts` — srx address/data bit permutation, both ways.
+  - `parse.ts` — header/identity, directory, sample table,
+    multisample table, patch-table presence report. returns plain
+    data; throws typed errors on malformed input.
+  - `dpcm.ts` — fce-dpcm decoder: 16-sample frames, signed delta
+    byte per sample, exponent nibble per frame from the per-bank
+    coefficient region. own implementation from format facts.
+  - `image.ts` — facade: `openImage(bytes)` → identity, tables,
+    `decodeSample(i)`, `sampleForNote(multi, note)`.
+- adapters:
+  - `web/` — static site, no build step at serve time. file picker /
+    drag-drop, identity + tables view, multisample list, sample
+    inspector with waveform, on-screen keyboard (web audio).
+    mobile-first, sensible desktop, no horizontal overflow at 390px,
+    system fonts only, never color alone for meaning.
+  - `tools/cli.ts` — node cli adapter: dump identity/tables/stats
+    for a `.bin` path. (slice 1: minimal; grows as needed.)
+- `tests/` — node:test. synthetic fixtures for parser/decoder logic
+  (built in-code, no roland data); specimen tests against the six
+  local rd-exp images when present, skipped gracefully when absent
+  (ci has no roland files).
+
+typescript without a toolchain: core is authored as erasable-syntax
+`.ts`; node ≥22.13 runs it directly for tests/cli, and
+`tools/build-web.mjs` strips types into `web/core/*.js` (committed)
+so the static site needs no build step to serve.
+
+## format facts relied on (verified 2026-12-21)
+
+- image: exactly 33,554,432 bytes, 32 banks × 1 MiB.
+- raw header: `Roland SRX  ` + `4f b0 58 a7` + 16-byte title.
+- descrambled logical header: rom id at 32, date at 48, short name
+  at 58, id byte at 65 (0x3c–0x41 for rd-exp01..06), directory count
+  at 67. directory entries 16 B from offset 128: type/offset/length,
+  big-endian.
+- sample table (type `00010004`): u16 count, header 12 B, 24 B
+  records — volume u8, loop type u8 (0 forward, 1 alternate,
+  2 one-shot, 6 reverse), root key u8, fine tune u16 (1024 center,
+  1024 units = 100 cents), loop tune u16, rate/100 u16, then
+  start/loop/end as absolute image addresses (1 byte per sample,
+  end inclusive).
+- multisample table (type `00020003`): u16 count, header 12 B,
+  8 B index entries (offset, length), records = 12-char name +
+  4 zero bytes + 4 B key entries (hikey u8, 0, sample index u16);
+  `7f00ffff` is terminator padding.
+- audio: per 1 MiB bank, coefficient nibbles at bank+1024, delta
+  bytes at bank+32768. frame = 16 samples; exponent for a frame is
+  a nibble in the coefficient region (low nibble = even frame);
+  decoded sample = accumulator += signedDelta << exponent.
+  amplitude lands at roughly 16-bit scale.
+- exp06 alone carries a legacy patch table (type `00040006`,
+  25×646 B, fantom-x dialect); reader reports it, player ignores it.
+
+prior art treated as documentation of format facts only:
+PythonBlue/SRX (GPL-3.0) and hackyourlife srscramble. no code copied;
+decoder and parser are our own implementations. roland's axial
+license prohibits reverse engineering — flagged to oz 2026-12-21;
+this is personal interoperability research, read-only, no
+redistribution of roland data, no writes to any instrument.
+
+## slices
+
+1. **reader + multisample player** (this slice): spec, core parser +
+   decoder with tests against all six specimens, web player with
+   keyboard/inspector, cli dump. preview only, no prod deploy.
+2. firmware tone research: if rd-2000 update packages are readable,
+   map firmware tones → multisamples and simulate tones properly.
+3. converter: soundfont/sfz → host-identity image writer (encoder),
+   gated on owner consent for any hardware test.
+4. midi input adapter for the web player; velocity → gain/filter
+   approximation clearly labeled as approximation.
+
+## non-goals
+
+- no uploading, hosting, or redistributing roland images or audio.
+- no writing to an rd-2000 or generating loadable images in slice 1.
+- no claim of preset-faithful playback; see honest scope above.
