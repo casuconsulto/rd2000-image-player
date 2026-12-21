@@ -101,13 +101,22 @@ export function detectTransientSlices(
                       
                                                                     
                              
+     
+                                                               
+                                                                 
+                                                                  
+                                                                  
+                                             
+     
+                             
  
 
 /**
  * slices of one pcm buffer -> image. slice i occupies keyzone
  * [base + i*width, base + (i+1)*width - 1] of the master multi,
  * root key at zone center so pitch is native there and bends
- * within the zone. fade edges 2 ms to avoid clicks.
+ * within the zone. individual per-slice multis alias the same
+ * audio at one shared root (default C4/60). fade edges 2 ms.
  */
 export function slicesToImage(
   pcm              ,
@@ -156,10 +165,21 @@ export function slicesToImage(
     },
   ];
   if (opts.individualMultis ?? true) {
+    // alias records: same audio, shared root key. without these the
+    // individual multis inherit the board's zone-center roots and
+    // the same note pitch-shifts wildly from sound to sound.
+    const rootKey = opts.individualRootKey ?? 60;
     slices.forEach((_, i) => {
+      samples.push({
+        pcm: samples[i].pcm,
+        rootKey,
+        sampleRate: sr,
+        loopType: 2,
+        aliasOf: i,
+      });
       multis.push({
         name: opts.names[i] ?? `SLICE ${i + 1}`,
-        keys: [{ hiKey: 127, sampleIndex: i }],
+        keys: [{ hiKey: 127, sampleIndex: slices.length + i }],
       });
     });
   }

@@ -33,7 +33,10 @@ be hosted; roland images can't). regenerate deterministically with
 for actual clips: the slicer section takes your own audio files,
 decoded locally in the browser and never uploaded, slices them
 (silence/transient/equal/manual/per-file) across keyzones, previews
-each slice, and exports a custom `.bin`. user-supplied clips,
+each slice, and exports a custom `.bin`. root-key convention:
+board slices are native at their zone center; each individual
+per-sound multi is native at C4, so the same note means the same
+relative pitch whichever sound is selected. user-supplied clips,
 processed locally — your clips, your machine, your bin. exported
 images have never touched hardware; any piano load needs the
 owner's explicit go and a recovery plan.

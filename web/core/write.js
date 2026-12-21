@@ -16,6 +16,13 @@ export class ImageWriteError extends Error {}
                               
                     
                   
+     
+                                                                     
+                                                                  
+                                                                    
+                                                        
+     
+                   
                                                                
                                         
                                                        
@@ -98,6 +105,15 @@ export function buildImage(opts
   let cursor = DELTA_OFFSET; // offset within bank
   for (let i = 0; i < samples.length; i++) {
     const s = samples[i];
+    if (s.aliasOf !== undefined) {
+      if (s.aliasOf < 0 || s.aliasOf >= i) {
+        throw new ImageWriteError(
+          `sample ${i} aliases ${s.aliasOf}; alias target must be an earlier sample`,
+        );
+      }
+      placed.push(placed[s.aliasOf]);
+      continue;
+    }
     const enc = encodeSample(s.pcm);
     if (enc.deltas.length > MAX_SAMPLE_BYTES) {
       throw new ImageWriteError(

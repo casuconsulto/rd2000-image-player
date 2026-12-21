@@ -187,3 +187,16 @@ this image has never touched hardware. any piano load remains gated
 on goodmaki's explicit go plus a recovery plan (reload official
 exp01, assumed unproven). validation the piano performs is still
 unknown.
+
+### root-key convention (bug fix, oz 2026-12-21 ~03:29 cst)
+
+oz caught: per-sound multis inherited the board's zone-center root
+keys (C2..G8 spread), so the same note pitch-shifted wildly from
+sound to sound. convention now: **board samples root at zone
+center** (native pitch at center, bends within zone); **every
+individual per-sound multi roots at C4 (60)**, implemented as alias
+sample records (same audio addresses, own root key — no duplicated
+audio). same note = same relative pitch across all individual
+multis, in the hosted meme board, slicer exports, and private bins.
+regression test: every individual multi resolves note 60 at ratio
+1.0; board zones resolve native at centers.

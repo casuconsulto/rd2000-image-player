@@ -15,6 +15,13 @@ export class ImageWriteError extends Error {}
 export interface WriteSample {
   pcm: Float32Array;
   rootKey: number;
+  /**
+   * reuse the placed audio of an earlier sample (same start/loop/end
+   * addresses) with this record's own rootKey/volume/loop fields.
+   * pcm is ignored for aliases. lets one sound carry different root
+   * keys in different multis without duplicating audio.
+   */
+  aliasOf?: number;
   sampleRate?: number; // hz, stored as rate/100; default 44100
   volume?: number; // 0-127, default 127
   loopType?: number; // 0 forward, 2 one-shot (default)
@@ -97,6 +104,15 @@ export function buildImage(opts: {
   let cursor = DELTA_OFFSET; // offset within bank
   for (let i = 0; i < samples.length; i++) {
     const s = samples[i];
+    if (s.aliasOf !== undefined) {
+      if (s.aliasOf < 0 || s.aliasOf >= i) {
+        throw new ImageWriteError(
+          `sample ${i} aliases ${s.aliasOf}; alias target must be an earlier sample`,
+        );
+      }
+      placed.push(placed[s.aliasOf]);
+      continue;
+    }
     const enc = encodeSample(s.pcm);
     if (enc.deltas.length > MAX_SAMPLE_BYTES) {
       throw new ImageWriteError(

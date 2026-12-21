@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { SrxImage } from "../core/image.ts";
+import { SrxImage, pitchRatio } from "../core/image.ts";
 import {
   detectSilenceSlices,
   detectTransientSlices,
@@ -67,7 +67,7 @@ test("sliced fixture exports and re-reads with zone resolution", () => {
     zoneWidth: 4,
   });
   const img = SrxImage.open(raw);
-  assert.equal(img.samples.length, 3);
+  assert.equal(img.samples.length, 6); // 3 board + 3 individual aliases
   assert.equal(img.multis.length, 4); // board + 3 individual
   assert.equal(img.multis[0].name, "TEST BOARD");
   const board = img.multis[0];
@@ -79,8 +79,19 @@ test("sliced fixture exports and re-reads with zone resolution", () => {
   assert.equal(img.sampleForNote(board, 46)?.index, 2);
   assert.deepEqual(
     img.samples.map((s) => s.rootKey),
-    [38, 42, 46],
+    [38, 42, 46, 60, 60, 60],
   );
+  // regression (oz, 2026-12-21): individual multis must not inherit
+  // zone-center roots — same note, same relative pitch per sound.
+  for (let i = 1; i <= 3; i++) {
+    const rec = img.sampleForNote(img.multis[i], 60);
+    assert.equal(pitchRatio(60, rec), 1, `individual multi ${i} native at C4`);
+    assert.equal(rec.start, img.samples[i - 1].start, "alias shares audio");
+  }
+  // board zones stay native at their centers
+  for (const center of [38, 42, 46]) {
+    assert.equal(pitchRatio(center, img.sampleForNote(board, center)), 1);
+  }
   // decoded slice is audible, roughly the burst length
   const decoded = img.decodeSample(1);
   assert.ok(Math.abs(decoded.length / SR - 0.3) < 0.05);
@@ -110,7 +121,7 @@ test("meme image: deterministic, board zones resolve in order", () => {
   assert.equal(h(a), h(b));
   const img = SrxImage.open(a);
   assert.equal(img.identity.title.trim(), "MEME BOARD v1");
-  assert.equal(img.samples.length, 20);
+  assert.equal(img.samples.length, 40); // 20 board + 20 aliases
   assert.equal(img.multis.length, 21);
   const board = img.multis[0];
   assert.equal(board.name, "MEME BOARD");
@@ -122,4 +133,8 @@ test("meme image: deterministic, board zones resolve in order", () => {
   }
   assert.equal(img.multis[1].name, "AIRHORN");
   assert.equal(img.multis[20].name, "ERROR BUZZ");
+  // every per-sound multi native at C4, board native at zone centers
+  for (let i = 1; i <= 20; i++) {
+    assert.equal(pitchRatio(60, img.sampleForNote(img.multis[i], 60)), 1, `multi ${i}`);
+  }
 });
