@@ -40,3 +40,16 @@ relative pitch whichever sound is selected. user-supplied clips,
 processed locally — your clips, your machine, your bin. exported
 images have never touched hardware; any piano load needs the
 owner's explicit go and a recovery plan.
+
+## install-shaped exports
+
+slicer exports (and the hosted meme board) are shaped to install
+as a chosen rd-exp identity, exp01 by default: exact filename
+(`RD-EXP01.BIN`..`RD-EXP06.BIN`), tables padded to that identity's
+official multi/sample counts with audible pad multis, and the
+image's 16-bit word-sum tuned to the value the piano's install
+gate expects (mapped from firmware disassembly; no signature or
+license check on wave slots). the picker and readout in the
+slicer show the target filename, word-sum, and counts. hardware
+is still unproven — no custom image has touched a piano, and any
+load needs the owner's explicit go plus a recovery plan.

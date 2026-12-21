@@ -5,7 +5,12 @@
 // the machine; this module only sees float pcm.
 
 import { buildImage } from "./write.js";
-                                                                         
+             
+                 
+                
+             
+              
+                    
 
                              
                                       
@@ -89,7 +94,15 @@ export function detectTransientSlices(
 }
 
                                      
-                          
+                                                       
+                           
+     
+                                                           
+                                                            
+                                                              
+                                   
+     
+                                   
                                                              
                     
                                          
@@ -183,5 +196,10 @@ export function slicesToImage(
       });
     });
   }
-  return buildImage({ identity: opts.identity, samples, multis });
+  return buildImage({
+    identity: opts.identity,
+    target: opts.target,
+    samples,
+    multis,
+  });
 }

@@ -43,9 +43,9 @@
         <option value="meme.bin">meme board (synthesized, sliced keyzones)</option>
       </select>
     </label>
-    <a id="builtin-download" href="meme.bin" download="meme-board.bin">download meme board .bin</a>
+    <a id="builtin-download" href="meme.bin" download="RD-EXP01.BIN">download meme board as RD-EXP01.BIN</a>
   </div>
-  <p class="hint">the built-in demo is synthesized by us, so it can be hosted. roland images can't — download those from axial yourself and drop them in above.</p>
+  <p class="hint">the built-in demo is synthesized by us, so it can be hosted. it's shaped to install as exp01 (official table counts, word-sum tuned) but has never touched hardware. roland images can't be hosted — download those from axial yourself and drop them in above.</p>
 </section>
 
 <section id="slicer" aria-label="slicer">
@@ -83,6 +83,20 @@
     <button id="reslice" type="button">re-slice</button>
   </div>
   <ol id="slice-list"></ol>
+  <div class="trigger-controls">
+    <label>install as
+      <select id="target-identity">
+        <option value="exp01" selected>exp01 — RD-EXP01.BIN</option>
+        <option value="exp02">exp02 — RD-EXP02.BIN</option>
+        <option value="exp03">exp03 — RD-EXP03.BIN</option>
+        <option value="exp04">exp04 — RD-EXP04.BIN</option>
+        <option value="exp05">exp05 — RD-EXP05.BIN</option>
+        <option value="exp06">exp06 — RD-EXP06.BIN</option>
+      </select>
+    </label>
+    <span id="export-shape" role="status"></span>
+  </div>
+  <p class="hint">export is shaped to the chosen identity: tables padded to its official counts, word-sum tuned to its install-gate value, filename exact. that gate is mapped from firmware, but no custom image has touched hardware — a piano load still needs the owner's explicit go and a recovery plan.</p>
   <div class="trigger-controls">
     <button id="export-bin" type="button" disabled>export .bin</button>
     <button id="export-load" type="button" disabled>export + load into player</button>

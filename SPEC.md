@@ -185,8 +185,7 @@ raw title (e.g. `MEME BOARD v1`) and multi names say what it is.
 
 this image has never touched hardware. any piano load remains gated
 on goodmaki's explicit go plus a recovery plan (reload official
-exp01, assumed unproven). validation the piano performs is still
-unknown.
+exp01, assumed unproven).
 
 ### root-key convention (bug fix, oz 2026-12-21 ~03:29 cst)
 
@@ -200,3 +199,51 @@ audio). same note = same relative pitch across all individual
 multis, in the hosted meme board, slicer exports, and private bins.
 regression test: every individual multi resolves note 60 at ratio
 1.0; board zones resolve native at centers.
+
+## slice 3 — install-shaped exports (oz, 2026-12-21 ~11:17 cst)
+
+firmware dig (probe FINDINGS, same day) mapped the install gate by
+disassembly: basename strcmp'd exact against `RD-EXP01.BIN`..
+`RD-EXP06.BIN`, then the big-endian u16 word-sum of the whole
+32 MiB image must equal that identity's table value (exp01
+`0xa0be`, exp02 `0xd9de`, exp03 `0x0ab7`, exp04 `0x9496`, exp05
+`0xd3a4`, exp06 `0xf123` — verified against all six official
+bins). no signature, no crc, no license on wave slots. runtime
+registration checks raw header `Roland` + magic `4f b0 58 a7`,
+registers by id byte (no whitelist; duplicate id in the other
+slot silently never registers), title/short name copied, never
+compared. tone construction remains firmware-side and unproven
+until hardware.
+
+folded into the writer (`core/write.ts` `TARGET_IDENTITIES`,
+`buildImage({target})`, slicer `target` option):
+
+- **target identity** exp01..06: filename, rom id, short name, id
+  byte, expected word-sum, official multi/sample counts.
+- **shape padding**: tables padded to the target's official counts
+  so firmware tones pointing at any official index land on a real
+  record. pad sample records are aliases (same audio, root C4);
+  pad multis `PAD nnn` point at pad aliases cycling the real
+  sounds — audible, native at C4, root-key convention preserved
+  (board zone centers untouched). content already over the target
+  count is refused, never truncated (e.g. board + 20 individual
+  multis cannot shrink into exp02's 32-multi shape).
+- **checksum tuning**: one u16 written into the first 512 KiB
+  scramble block lying entirely between the last audio bank and
+  the tables (the scramble permutation repeats every 512 KiB, so
+  a fully unused logical block is a fully unused raw block).
+  never audio/coef/table bytes; tune word must start zero; sum
+  verified on the final scrambled bytes.
+- **slicer ui**: identity picker (default exp01), export filename
+  exact per identity, shape readout (filename, word-sum target,
+  padded counts, over-shape warning), export status shows actual
+  word-sum vs target. honest labeling: gate mapped, hardware
+  unproven, piano load needs the owner's explicit go.
+- hosted meme board regenerated through this path: exp01-shaped
+  (170 multis / 1,981 samples, sum `0xa0be`), download named
+  `RD-EXP01.BIN`.
+
+tests: every identity generated + reader roundtrip (sum == target,
+counts == official, identity fields, board centers native,
+individual + pad multis native at C4), determinism, oversize and
+identity-mismatch refusal.

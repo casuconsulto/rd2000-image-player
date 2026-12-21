@@ -6,6 +6,7 @@ import { SrxImage, pitchRatio } from "./core/image.js";
 import { TypingKeyboard, noteName, NOTE_NAMES } from "./core/keyboard.js";
 import { SCALES, scaleById } from "./core/scales.js";
 import { detectSilenceSlices, detectTransientSlices, equalSlices, slicesToImage } from "./core/slice.js";
+import { TARGET_IDENTITIES, imageWordSum } from "./core/write.js";
 
 const $ = (id) => document.getElementById(id);
 const els = {
@@ -512,8 +513,27 @@ const clipEls = {
   mode: $("slice-mode"), count: $("slice-count"), points: $("slice-points"),
   boardName: $("board-name"), zoneWidth: $("zone-width"), baseNote: $("base-note"),
   list: $("slice-list"), exportBin: $("export-bin"), exportLoad: $("export-load"),
-  exportStatus: $("export-status"),
+  exportStatus: $("export-status"), targetIdentity: $("target-identity"),
+  exportShape: $("export-shape"),
 };
+
+function currentTarget() {
+  return TARGET_IDENTITIES[clipEls.targetIdentity.value] ?? TARGET_IDENTITIES.exp01;
+}
+function hex16(v) {
+  return "0x" + v.toString(16).padStart(4, "0");
+}
+function updateExportShape() {
+  const t = currentTarget();
+  const multis = clipSlices.length ? clipSlices.length + 1 : 0;
+  const over = multis > t.multiCount;
+  clipEls.exportShape.textContent =
+    `${t.filename} · word-sum target ${hex16(t.wordSum)} · ` +
+    `padded to ${t.multiCount} multis / ${t.sampleCount.toLocaleString()} samples` +
+    (over
+      ? ` · ⚠ board + individual multis (${multis}) exceeds ${t.key}'s ${t.multiCount} — fewer slices or a larger identity`
+      : "");
+}
 let clipPcm = null; // mono float32 at 44100, files concatenated
 let clipFileRanges = []; // per-file ranges in clipPcm
 let clipSlices = [];
@@ -630,6 +650,7 @@ function reslice() {
     clipEls.list.append(li);
   });
   const ok = clipSlices.length > 0;
+  updateExportShape();
   clipEls.exportBin.disabled = !ok;
   clipEls.exportLoad.disabled = !ok;
   if (clipPcm) {
@@ -670,6 +691,7 @@ function renderSliceListOnly() {
   clipPcm = saved;
   clipEls.exportBin.disabled = clipSlices.length === 0;
   clipEls.exportLoad.disabled = clipSlices.length === 0;
+  updateExportShape();
 }
 
 function previewSlice(sl) {
@@ -685,14 +707,16 @@ function previewSlice(sl) {
 
 function exportImage() {
   const board = (clipEls.boardName.value || "MY BOARD").slice(0, 12);
+  const target = currentTarget();
   return slicesToImage(clipPcm, clipSlices, {
     identity: {
       title: (board + "        ").slice(0, 16),
-      romId: "RD2000 EXP01 b03",
+      romId: target.romId,
       date: new Date().toISOString().slice(0, 10),
-      shortName: "RDex1",
-      idByte: 0x3c,
+      shortName: target.shortName,
+      idByte: target.idByte,
     },
+    target: target.key,
     boardName: board,
     names: sliceNames(),
     baseNote: Number(clipEls.baseNote.value) || 36,
@@ -702,28 +726,34 @@ function exportImage() {
 }
 clipEls.exportBin.addEventListener("click", () => {
   try {
+    const target = currentTarget();
     const bytes = exportImage();
     const blob = new Blob([bytes], { type: "application/octet-stream" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
-    a.download = `${(clipEls.boardName.value || "custom").toLowerCase().replace(/[^a-z0-9]+/g, "-")}.bin`;
+    a.download = target.filename;
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 5000);
     clipEls.exportStatus.textContent =
-      `exported ${bytes.length.toLocaleString()} bytes. built locally from your clips; ` +
-      `never loaded on hardware — piano load needs the owner's go + recovery plan.`;
+      `exported ${target.filename}: ${bytes.length.toLocaleString()} bytes, ` +
+      `word-sum ${hex16(imageWordSum(bytes))} (target ${hex16(target.wordSum)}), ` +
+      `${target.multiCount} multis / ${target.sampleCount.toLocaleString()} samples. ` +
+      `built locally from your clips; never loaded on hardware — ` +
+      `piano load needs the owner's go + recovery plan.`;
   } catch (err) {
     clipEls.exportStatus.textContent = `export failed: ${err.message}`;
   }
 });
 clipEls.exportLoad.addEventListener("click", () => {
   try {
-    loadBytes(exportImage(), "your exported board");
+    loadBytes(exportImage(), `your exported board (${currentTarget().filename})`);
     document.getElementById("app").scrollIntoView({ behavior: "smooth" });
   } catch (err) {
     clipEls.exportStatus.textContent = `export failed: ${err.message}`;
   }
 });
+clipEls.targetIdentity.addEventListener("change", updateExportShape);
+updateExportShape();
 $("reslice").addEventListener("click", reslice);
 for (const el of [clipEls.mode, clipEls.zoneWidth, clipEls.baseNote]) {
   el.addEventListener("change", () => clipPcm && reslice());
