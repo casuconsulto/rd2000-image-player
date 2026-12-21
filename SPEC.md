@@ -114,3 +114,28 @@ redistribution of roland data, no writes to any instrument.
 - no uploading, hosting, or redistributing roland images or audio.
 - no writing to an rd-2000 or generating loadable images in slice 1.
 - no claim of preset-faithful playback; see honest scope above.
+
+## refinement — verification harness (oz, 2026-12-21 ~02:16 cst)
+
+the point is reliable sample triggering as a verification harness:
+trigger samples/multis dependably; piano-side stuff explicitly out
+of scope. the readout is the verification surface: current mode,
+octave/root, active notes, and which sample each note resolved to
+(multi index, sample index, root key, pitch ratio).
+
+triggering inputs, all polyphonic with correct note-off/release and
+no stuck notes on mode/octave switch mid-hold:
+
+- on-screen keyboard (touch/mouse).
+- typing keyboard, all trackist modes: regular piano (extended
+  z-/ + q-p with accidentals), flat chromatic, scale degree-rows
+  (zaq1 roots of successive octaves, degree wrap), kp2/kp8 octave,
+  kp4/kp6 transpose root. mapping logic is a pure shared module in
+  core (`core/keyboard.ts` + `core/scales.ts`), ported faithfully
+  from trackist `js/keyboard.js`/`js/scales.js` with divergences
+  noted in-file. the typing keyboard will be a casu-deck submodule
+  (oz correction 02:16) — the deck submodule and this web player
+  consume the same core definitions; no silent fork.
+- webmidi input: note on/off, velocity, device picker, graceful
+  no-midi fallback. velocity from midi; fixed/configurable from
+  typing keys.
