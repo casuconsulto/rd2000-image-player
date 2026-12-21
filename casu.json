@@ -18,5 +18,12 @@
       "manifest": "manifest.webmanifest"
     },
     "manifest_asset": "web/manifest.webmanifest"
-  }
+  },
+  "git": {
+    "remote": "https://github.com/casuconsulto/rd2000-image-player",
+    "discord_feed": "git-log+git-projects (registry property)"
+  },
+  "docs": "SPEC.md",
+  "tests": "tests/",
+  "index": "README.md"
 }
