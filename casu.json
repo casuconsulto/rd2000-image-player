@@ -1,0 +1,20 @@
+{
+  "type": "static",
+  "tier": "external",
+  "embed": {
+    "web": true,
+    "entry": "web/index.html",
+    "image_asset": "web/og.svg",
+    "favicon_asset": "web/favicon.svg",
+    "identity": {
+      "title": "rd-2000 image player",
+      "description": "open a roland rd-exp expansion image locally in your browser: inspect identity, sample and multisample tables, and play the multisamples. waveforms only \u2014 firmware tones are not in the image.",
+      "canonical_url": "https://rd2000.casuconsulto.click/",
+      "image": "https://rd2000.casuconsulto.click/og.svg",
+      "image_alt": "waveform bars over piano keys",
+      "twitter_card": "summary_large_image",
+      "theme_color": "#101418",
+      "favicon": "/favicon.svg"
+    }
+  }
+}
