@@ -1,0 +1,15 @@
+{
+  "name": "rd-2000 image player",
+  "short_name": "rd2000 player",
+  "start_url": ".",
+  "display": "standalone",
+  "background_color": "#101418",
+  "theme_color": "#101418",
+  "icons": [
+    {
+      "src": "favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}
