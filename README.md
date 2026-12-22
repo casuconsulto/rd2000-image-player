@@ -1,55 +1,71 @@
 # rd2000-image-player
 
-reader + multisample player/simulator for roland rd-exp `.bin`
-expansion images (rd-2000 wave expansion slots). reliable sample
-triggering as a verification harness: on-screen keyboard, typing
-keyboard (trackist modes), webmidi — with a readout showing mode,
+a reader, player, and builder for Roland RD-EXP `.bin` expansion
+images — the wave-expansion files for the Roland RD-2000 stage piano.
+open an image in the browser and play its multisamples (a multisample
+is a set of recorded samples mapped across the keyboard: key splits,
+root-key pitch, loop points) from an on-screen keyboard, your typing
+keyboard, or a Web MIDI keyboard, with a readout showing the mode,
 root/octave, active notes, and which sample each note resolved to.
 
-the image holds waveforms only; tone definitions live in rd-2000
-firmware, so this plays raw multisamples (key splits, root-key
-pitch, loop points), not the piano's presets. files are processed
-locally in the browser; nothing uploads. no roland binaries or
-extracted audio in this repo.
+live: https://rd2000.casuconsulto.click/
 
-## run
+important scope note: an RD-EXP image holds waveforms only. the tone
+definitions (presets) live in the piano's firmware, so this plays the
+raw multisamples, not the piano's named sounds. files are processed
+locally in the browser; nothing uploads. no Roland binaries or
+extracted audio are in this repo.
 
-    node tools/serve.mjs        # http://localhost:8377/
-    node --test "tests/*.test.ts"
-    node tools/cli.ts <image.bin> [--sample N]
-    node tools/build-web.mjs    # after editing core/*.ts
+## what it does
 
-core is pure typescript, zero dependencies (`core/`); web and cli
-are adapters. see SPEC.md.
+- **inspect and play** an expansion image: identity, sample and
+  multisample tables, keyboard/MIDI triggering with a verification
+  readout.
+- **built-in demo board**: a synthesized demo image (20 meme
+  archetypes sliced across keyzones) hosted in the player and
+  downloadable as a `.bin` — it's original audio made for this
+  project, so it can be shared; Roland images can't.
+- **slicer**: bring your own audio files, decoded locally and never
+  uploaded. slice them (silence/transient/equal/manual/per-file)
+  across keyzones, preview each slice, and export a custom `.bin`.
+  root-key convention: board slices are native at their zone center;
+  each per-sound multisample is native at C4, so the same note means
+  the same relative pitch whichever sound is selected.
+- **install-shaped exports**: slicer exports and the demo board are
+  shaped to install as a chosen RD-EXP identity (exp01 by default):
+  exact filename (`RD-EXP01.BIN`..`RD-EXP06.BIN`), tables padded to
+  that identity's official multi/sample counts, and the image's
+  16-bit word-sum tuned to the value the piano's install gate expects.
+  the slicer readout shows the target filename, word-sum, and counts.
 
-## slice 2: meme board + slicer
+## run it
 
-the player hosts a built-in demo we synthesized ourselves: 20 meme
-archetypes sliced slicex-style across keyzones of a master multi
-(dropdown in the player, `.bin` downloadable — it's ours, so it can
-be hosted; roland images can't). regenerate deterministically with
-`node tools/make-meme-image.ts`.
+requires Node >= 22.13 (see `package.json`); zero dependencies.
 
-for actual clips: the slicer section takes your own audio files,
-decoded locally in the browser and never uploaded, slices them
-(silence/transient/equal/manual/per-file) across keyzones, previews
-each slice, and exports a custom `.bin`. root-key convention:
-board slices are native at their zone center; each individual
-per-sound multi is native at C4, so the same note means the same
-relative pitch whichever sound is selected. user-supplied clips,
-processed locally — your clips, your machine, your bin. exported
-images have never touched hardware; any piano load needs the
-owner's explicit go and a recovery plan.
+```sh
+node tools/serve.mjs        # http://localhost:8377/
+node --test "tests/*.test.ts"
+node tools/cli.ts <image.bin> [--sample N]   # inspect an image
+node tools/build-web.mjs    # rebuild web bundle after editing core/*.ts
+node tools/make-meme-image.ts   # regenerate the demo board image
+```
 
-## install-shaped exports
+## how it works / structure
 
-slicer exports (and the hosted meme board) are shaped to install
-as a chosen rd-exp identity, exp01 by default: exact filename
-(`RD-EXP01.BIN`..`RD-EXP06.BIN`), tables padded to that identity's
-official multi/sample counts with audible pad multis, and the
-image's 16-bit word-sum tuned to the value the piano's install
-gate expects (mapped from firmware disassembly; no signature or
-license check on wave slots). the picker and readout in the
-slicer show the target filename, word-sum, and counts. hardware
-is still unproven — no custom image has touched a piano, and any
-load needs the owner's explicit go plus a recovery plan.
+the core is pure TypeScript with zero dependencies; the web player and
+CLI are adapters over it.
+
+- `core/` — image parsing, sample decoding (descramble/DPCM), keyboard
+  mapping and scales, slicing, and image writing
+- `web/` — the browser player (static site; `web/README.md` has its
+  deployment notes)
+- `tools/` — CLI inspector, dev server, web bundler, demo-image maker
+- `tests/` — core, keyboard, slice, and write tests
+- `SPEC.md` — the format/design spec
+
+## status
+
+the reader/player and the export shaping are built and tested, but
+exported images have never been loaded on actual hardware. any piano
+load needs the instrument owner's explicit go-ahead and a recovery
+plan first.
