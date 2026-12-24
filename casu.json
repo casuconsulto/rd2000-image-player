@@ -4,13 +4,13 @@
   "embed": {
     "web": true,
     "entry": "web/index.html",
-    "image_asset": "web/og.svg",
+    "image_asset": "web/og-image.png",
     "favicon_asset": "web/favicon.svg",
     "identity": {
       "title": "rd-2000 image player",
       "description": "local reader + multisample player for roland rd-exp .bin expansion images. nothing uploads.",
       "canonical_url": "https://rd2000.casuconsulto.click/",
-      "image": "https://rd2000.casuconsulto.click/og.svg",
+      "image": "https://rd2000.casuconsulto.click/og-image.png",
       "image_alt": "waveform bars over piano keys",
       "twitter_card": "summary_large_image",
       "theme_color": "#101418",
