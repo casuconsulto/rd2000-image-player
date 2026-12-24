@@ -55,7 +55,8 @@ node tools/make-meme-image.ts   # regenerate the demo board image
 the core is pure TypeScript with zero dependencies; the web player and
 CLI are adapters over it.
 
-- `core/` — image parsing, sample decoding (descramble/DPCM), keyboard
+- `core/` — image parsing, sample decoding (unscrambling roland's
+  obfuscation and DPCM, a compressed-audio encoding), keyboard
   mapping and scales, slicing, and image writing
 - `web/` — the browser player (static site; `web/README.md` has its
   deployment notes)
@@ -67,5 +68,7 @@ CLI are adapters over it.
 
 the reader/player and the export shaping are built and tested, but
 exported images have never been loaded on actual hardware. any piano
-load needs the instrument owner's explicit go-ahead and a recovery
-plan first.
+load needs goodmaki's (the instrument owner's) explicit go-ahead and
+a recovery plan first. roland expansion images are never hosted
+here or anywhere in this project; the only `.bin` served is the
+original demo board above.

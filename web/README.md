@@ -7,28 +7,30 @@ preview: https://rd2000.preview.casuconsulto.click/
 
 type: static · tier: personal-canonical · hosting: cloudzy-generic-preview
 
-static site, no build step unless a build script sits beside this file.
-deployments go through the casu deploy driver (deploy-budget registry,
-manifest slug `rd2000-image-player`); success = driver token observed live, never a
-hand copy. agents: read `index.md` first where present — it carries the
-registry facts and directory map. casu plug-in declaration: `casu-plugin.js`
-where present; embed identity: `casu.json` where present.
+static site. deployments go through the casu deploy driver
+(deploy-budget registry, manifest slug `rd2000-image-player`);
+success = driver token observed live, never a hand copy. `index.md`
+carries the registry facts and directory map; `casu-plugin.js` is
+the casu plug-in declaration; `casu.json` is the embed identity.
+`meme.bin` is the original demo board image — no roland binaries
+are hosted here.
 
 this directory is the web adapter; the repo root (`../README.md`, `../SPEC.md`) carries the core, cli, and tests. build with `node ../tools/build-web.mjs` after editing `../core/*.ts`.
 
 ## files
 
 ```
-app.js
-casu.json
-core
+app.js            player ui
+casu-plugin.js    casu plug-in declaration
+casu.json         embed identity
+core/             bundled core (built from ../core/*.ts)
 favicon.svg
+healthz.json      health probe payload
 index.html
+index.md          registry facts + directory map
 manifest.webmanifest
-meme.bin
-og.svg
+meme.bin          original demo board image
+og-image.png / og.svg
 style.css
+tests/            site smoke test
 ```
-
-readme generated 2026-12-21 (casu doctor missing-docs batch) from
-verified registry + index.md facts; edit freely, facts over prose.
